@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useRef, memo } from 'react';
+import React, { useMemo, useRef, memo, useCallback } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle, DimensionValue } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { resolveUploadUrl, LOCAL_URL, getDynamicServerUrl } from '../config/apiConfig';
@@ -20,8 +20,8 @@ interface LottieAnimationProps {
   onError?: (err: any) => void;
 }
 
-// Global in-memory cache for remote Lottie JSONs
-const _lottieMemoryCache = new Map<string, any>();
+const INLINE_JSON_LIMIT = 350000; // Keep WebView initial HTML safely below Android Binder IPC (~1MB) limit
+const CHUNK_SIZE = 180000;
 
 const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
   source,
@@ -40,23 +40,45 @@ const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
 }) => {
   const effectiveAutoplay = autoPlay !== undefined ? autoPlay : autoplay;
   const webViewRef = useRef<WebView>(null);
+  const largePayloadRef = useRef<string | null>(null);
 
-  // Extract remote URL if source is string or { uri }
+  // Extract remote URL if source is string URL or { uri }
   const remoteUrl = useMemo(() => {
     if (!source) return null;
     let u: string | null = null;
     if (typeof source === 'string') {
-      const isUrl = source.startsWith('http://') || source.startsWith('https://') || source.startsWith('/');
-      if (isUrl) u = source;
+      const trimmed = source.trim();
+      if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+        u = trimmed;
+      }
     } else if (source?.uri && typeof source.uri === 'string') {
-      u = source.uri;
+      u = source.uri.trim();
     }
     if (!u) return null;
     return resolveUploadUrl(u) || u;
   }, [source]);
 
+  // Is source direct JSON object or JSON string?
+  const directData = useMemo(() => {
+    if (!source) return null;
+    if (typeof source === 'string') {
+      const trimmed = source.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && (parsed.v || parsed.layers || parsed.assets)) return parsed;
+        } catch (_) {}
+      }
+      return null;
+    }
+    if (typeof source === 'object' && !source.uri && (source.v || source.layers || source.assets)) {
+      return source;
+    }
+    return null;
+  }, [source]);
+
   // Handle dynamic play/pause commands to WebView
-  useEffect(() => {
+  React.useEffect(() => {
     if (isPlaying !== undefined && webViewRef.current) {
       if (isPlaying) {
         webViewRef.current.injectJavaScript('if (window.currentAnimInstance) { window.currentAnimInstance.play(); } true;');
@@ -66,86 +88,35 @@ const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
     }
   }, [isPlaying]);
 
-  // Is source direct JSON?
-  const directData = useMemo(() => {
-    if (!source) return null;
-    if (typeof source === 'object' && !source.uri && (source.v || source.layers || source.assets)) {
-      return source;
+  // Handle dynamic speed changes via JS injection without recreating WebView
+  React.useEffect(() => {
+    if (speed !== undefined && webViewRef.current) {
+      webViewRef.current.injectJavaScript(`if (window.currentAnimInstance && window.currentAnimInstance.setSpeed) { window.currentAnimInstance.setSpeed(${speed}); } true;`);
     }
-    return null;
-  }, [source]);
-
-  const [remoteJson, setRemoteJson] = useState<any>(() => {
-    if (directData) return directData;
-    if (remoteUrl && _lottieMemoryCache.has(remoteUrl)) {
-      return _lottieMemoryCache.get(remoteUrl);
-    }
-    return null;
-  });
-
-  useEffect(() => {
-    if (directData) {
-      setRemoteJson(directData);
-      return;
-    }
-    if (!remoteUrl) {
-      setRemoteJson(null);
-      return;
-    }
-    if (_lottieMemoryCache.has(remoteUrl)) {
-      setRemoteJson(_lottieMemoryCache.get(remoteUrl));
-      return;
-    }
-
-    let isMounted = true;
-    fetch(remoteUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (data && (data.v || data.layers || typeof data === 'object')) {
-          _lottieMemoryCache.set(remoteUrl, data);
-          // Only trigger a state update (which rebuilds WebView HTML) if the JSON is small enough to inline (< 1.5 MB).
-          // Large JSONs (> 1.5 MB) already load via animOptions.path in WebView; calling setRemoteJson would cause a needless reload.
-          try {
-            const len = JSON.stringify(data).length;
-            if (isMounted && len < 1500000) {
-              setRemoteJson(data);
-            }
-          } catch (_) { }
-        }
-      })
-      .catch((_err) => {
-        // silent — fallback handled by component state
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [remoteUrl, directData]);
-
-  const activeAnimData = directData || remoteJson;
-
-  const chosenRenderer = (renderer || (activeAnimData?.assets?.length > 5 ? 'canvas' : 'svg'));
+  }, [speed]);
 
   const htmlContent = useMemo(() => {
-    // If we have neither directData nor remoteUrl nor activeAnimData, return empty
-    if (!directData && !remoteUrl && !activeAnimData) return '';
+    largePayloadRef.current = null;
+    if (!directData && !remoteUrl) return '';
 
-    let animDataSnippet = '';
-    if (activeAnimData) {
+    let inlineDataScript = '';
+    let usesChunkedPayload = false;
+
+    if (directData && !remoteUrl) {
       try {
-        const str = JSON.stringify(activeAnimData);
-        // Only inline small/medium JSONs (< 1.5 MB); large Lotties (e.g. 13 MB) load via animOptions.path in WebView
-        if (str.length < 1500000 || !remoteUrl) {
-          animDataSnippet = `animOptions.animationData = ${str};`;
+        const serialized = JSON.stringify(directData);
+        if (serialized.length < INLINE_JSON_LIMIT) {
+          inlineDataScript = `window.__startLottie(${serialized}, null);`;
+        } else {
+          largePayloadRef.current = serialized;
+          usesChunkedPayload = true;
         }
       } catch (_) {}
     }
 
-    const pathSnippet = remoteUrl ? `animOptions.path = "${remoteUrl}";` : '';
+    const forcedRenderer = renderer || '';
     const initialPlay = isPlaying !== undefined ? isPlaying : effectiveAutoplay;
+    const safeUrlLiteral = remoteUrl ? JSON.stringify(remoteUrl) : 'null';
 
     return `
       <!DOCTYPE html>
@@ -196,77 +167,141 @@ const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
           <div id="lottie-box"></div>
           <script>
             (function() {
-              var container = document.getElementById('lottie-box');
-              if (!container) return;
-              var player = window.lottie || window.bodymovin;
-              if (!player) return;
-              try {
-                if (window.currentAnimInstance && window.currentAnimInstance.destroy) {
-                  window.currentAnimInstance.destroy();
-                }
-                var dpr = Math.min(window.devicePixelRatio || 2, 3);
-                var animOptions = {
-                  container: container,
-                  renderer: '${chosenRenderer}',
-                  loop: ${loop},
-                  autoplay: ${initialPlay},
-                  rendererSettings: {
-                    preserveAspectRatio: '${preserveAspectRatio}',
-                    progressiveLoad: true,
-                    hideOnTransparent: false,
-                    clearCanvas: true,
-                    dpr: dpr
-                  }
-                };
-                ${animDataSnippet ? animDataSnippet : pathSnippet}
-                if (!animOptions.animationData && !animOptions.path) {
-                  ${pathSnippet}
-                }
-                var animInstance = player.loadAnimation(animOptions);
-                window.currentAnimInstance = animInstance;
-                if (animInstance && animInstance.setSpeed) {
-                  animInstance.setSpeed(${speed});
-                }
-                ${initialPlay ? '' : 'if (animInstance) { animInstance.pause(); }'}
-                function notifyReady() {
+              var notified = false;
+              function postMsg(obj) {
+                try {
                   if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
-                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'LOTTIE_LOADED' }));
+                    window.ReactNativeWebView.postMessage(JSON.stringify(obj));
+                  }
+                } catch (_) {}
+              }
+              function notifyReady() {
+                if (notified) return;
+                notified = true;
+                postMsg({ type: 'LOTTIE_LOADED' });
+              }
+              function setupCanvasSmoothing(container) {
+                var c = container.querySelector('canvas');
+                if (c && c.getContext) {
+                  var ctx = c.getContext('2d');
+                  if (ctx) {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
                   }
                 }
-                function setupCanvasSmoothing() {
-                  var c = container.querySelector('canvas');
-                  if (c && c.getContext) {
-                    var ctx = c.getContext('2d');
-                    if (ctx) {
-                      ctx.imageSmoothingEnabled = true;
-                      ctx.imageSmoothingQuality = 'high';
+              }
+
+              window.__startLottie = function(animData, pathUrl) {
+                var container = document.getElementById('lottie-box');
+                var player = window.lottie || window.bodymovin;
+                if (!container || !player) {
+                  postMsg({ type: 'LOTTIE_ERROR', error: 'Lottie player missing' });
+                  return;
+                }
+                try {
+                  if (window.currentAnimInstance && window.currentAnimInstance.destroy) {
+                    window.currentAnimInstance.destroy();
+                  }
+                  container.innerHTML = '';
+                  var autoRenderer = '${forcedRenderer}' || ((animData && animData.assets && animData.assets.length > 5) || (!animData && pathUrl) ? 'canvas' : 'svg');
+                  var dpr = Math.min(window.devicePixelRatio || 2, 3);
+                  var animOptions = {
+                    container: container,
+                    renderer: autoRenderer,
+                    loop: ${loop},
+                    autoplay: ${initialPlay},
+                    rendererSettings: {
+                      preserveAspectRatio: '${preserveAspectRatio}',
+                      progressiveLoad: true,
+                      hideOnTransparent: false,
+                      clearCanvas: true,
+                      dpr: dpr
                     }
+                  };
+                  if (animData) {
+                    animOptions.animationData = animData;
+                  } else if (pathUrl) {
+                    animOptions.path = pathUrl;
+                  } else {
+                    postMsg({ type: 'LOTTIE_ERROR', error: 'Empty lottie source' });
+                    return;
                   }
+
+                  var animInstance = player.loadAnimation(animOptions);
+                  window.currentAnimInstance = animInstance;
+                  if (animInstance && animInstance.setSpeed) {
+                    animInstance.setSpeed(${speed});
+                  }
+                  ${initialPlay ? '' : 'if (animInstance) { animInstance.pause(); }'}
+
+                  animInstance.addEventListener('DOMLoaded', function() {
+                    setupCanvasSmoothing(container);
+                    notifyReady();
+                  });
+                  animInstance.addEventListener('data_ready', function() {
+                    setupCanvasSmoothing(container);
+                  });
+                  animInstance.addEventListener('firstFrame', function() {
+                    setupCanvasSmoothing(container);
+                    notifyReady();
+                  });
+                  animInstance.addEventListener('data_failed', function() {
+                    postMsg({ type: 'LOTTIE_ERROR', error: 'Failed to load Lottie data' });
+                  });
+                  animInstance.addEventListener('error', function(e) {
+                    postMsg({ type: 'LOTTIE_ERROR', error: String(e || 'Lottie render error') });
+                  });
+                } catch (e) {
+                  postMsg({ type: 'LOTTIE_ERROR', error: String(e) });
                 }
-                animInstance.addEventListener('DOMLoaded', setupCanvasSmoothing);
-                animInstance.addEventListener('data_ready', setupCanvasSmoothing);
-                animInstance.addEventListener('firstFrame', setupCanvasSmoothing);
-                setTimeout(notifyReady, 600);
-              } catch(e) {
-                if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
-                  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'LOTTIE_ERROR', error: String(e) }));
+              };
+
+              window.__lottieChunks = [];
+              window.__finishChunkedLottie = function() {
+                try {
+                  var raw = window.__lottieChunks.join('');
+                  window.__lottieChunks = [];
+                  var parsed = JSON.parse(raw);
+                  window.__startLottie(parsed, null);
+                } catch (e) {
+                  postMsg({ type: 'LOTTIE_ERROR', error: String(e) });
                 }
+              };
+
+              var targetUrl = ${safeUrlLiteral};
+              if (targetUrl) {
+                // Fetch once inside Chromium WebView (uses HTTP disk cache, avoids double download & Binder IPC limit)
+                fetch(targetUrl)
+                  .then(function(res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                  })
+                  .then(function(json) {
+                    window.__startLottie(json, null);
+                  })
+                  .catch(function() {
+                    window.__startLottie(null, targetUrl);
+                  });
+              } else if (!${usesChunkedPayload}) {
+                ${inlineDataScript}
               }
             })();
           </script>
         </body>
       </html>
     `;
-  }, [activeAnimData, remoteUrl, directData, loop, effectiveAutoplay, speed, preserveAspectRatio, isPlaying, chosenRenderer]);
+  }, [directData, remoteUrl, loop, effectiveAutoplay, speed, preserveAspectRatio, isPlaying, renderer]);
 
-  // Handle dynamic speed changes via JS injection without recreating WebView
-  useEffect(() => {
-    if (speed !== undefined && webViewRef.current) {
-      webViewRef.current.injectJavaScript(`if (window.currentAnimInstance && window.currentAnimInstance.setSpeed) { window.currentAnimInstance.setSpeed(${speed}); } true;`);
+  const handleLoadEnd = useCallback(() => {
+    const raw = largePayloadRef.current;
+    if (!raw || !webViewRef.current) return;
+    for (let i = 0; i < raw.length; i += CHUNK_SIZE) {
+      const piece = JSON.stringify(raw.slice(i, i + CHUNK_SIZE));
+      webViewRef.current.injectJavaScript(`if (window.__lottieChunks) { window.__lottieChunks.push(${piece}); } true;`);
     }
-  }, [speed]);
+    webViewRef.current.injectJavaScript('if (window.__finishChunkedLottie) { window.__finishChunkedLottie(); } true;');
+  }, []);
 
-  // Stable memoized source object to prevent unnecessary reload of WebView
   const webViewSource = useMemo(() => {
     if (!htmlContent) return null;
     return { html: htmlContent, baseUrl: getDynamicServerUrl() || LOCAL_URL };
@@ -281,6 +316,7 @@ const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
           ref={webViewRef as any}
           originWhitelist={['*']}
           source={webViewSource}
+          onLoadEnd={handleLoadEnd}
           onMessage={(event) => {
             try {
               const data = JSON.parse(event.nativeEvent.data);
@@ -314,14 +350,22 @@ const LottieAnimationComponent: React.FC<LottieAnimationProps> = ({
 };
 
 export const LottieAnimation = memo(LottieAnimationComponent, (prev, next) => {
-  const prevSrc = typeof prev.source === 'string' ? prev.source : (prev.source?.uri || (prev.source ? 'obj' : ''));
-  const nextSrc = typeof next.source === 'string' ? next.source : (next.source?.uri || (next.source ? 'obj' : ''));
-  if (prevSrc !== nextSrc) return false;
+  const prevIsRemote = typeof prev.source === 'string' || typeof prev.source?.uri === 'string';
+  const nextIsRemote = typeof next.source === 'string' || typeof next.source?.uri === 'string';
+  if (prevIsRemote !== nextIsRemote) return false;
+  if (prevIsRemote) {
+    const prevSrc = typeof prev.source === 'string' ? prev.source : prev.source?.uri;
+    const nextSrc = typeof next.source === 'string' ? next.source : next.source?.uri;
+    if (prevSrc !== nextSrc) return false;
+  } else if (prev.source !== next.source) {
+    return false;
+  }
   if (prev.width !== next.width || prev.height !== next.height) return false;
   if (prev.loop !== next.loop) return false;
   if (prev.isPlaying !== next.isPlaying) return false;
   if (prev.autoplay !== next.autoplay || prev.autoPlay !== next.autoPlay) return false;
   if (prev.preserveAspectRatio !== next.preserveAspectRatio) return false;
+  if (prev.renderer !== next.renderer) return false;
   return true;
 });
 

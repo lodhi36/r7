@@ -17,18 +17,20 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
-import { CENTRAL_IP, CENTRAL_PORT, SOCKET_URL, resolveUploadUrl } from '../config/apiConfig';
+import { CLOUD_URL, CENTRAL_IP, CENTRAL_PORT, SOCKET_URL, USE_CLOUD, resolveUploadUrl } from '../config/apiConfig';
 import { LottieAnimation } from '../components/LottieAnimation';
 import FastStorage from '../services/FastStorage';
 import restaurantDataService from '../services/RestaurantDataService';
 import api from '../services/api';
 
-// Safe multi-host resolver for physical phone, Wi-Fi, USB adb, & emulator
-let activeHost = `http://${CENTRAL_IP}:${CENTRAL_PORT}`;
+// Safe multi-host resolver for Cloud (Render), Wi-Fi, USB adb, & emulator
+let activeHost = USE_CLOUD ? CLOUD_URL : `http://${CENTRAL_IP}:${CENTRAL_PORT}`;
 
 const toAbsUrl = (path: string): string => {
   if (!path) return '';
-  if (path.startsWith('http')) return path;
+  if (path.startsWith('http') || path.startsWith('data:')) return path;
+  const resolved = resolveUploadUrl(path);
+  if (resolved) return resolved;
   return `${activeHost}${path.startsWith('/') ? '' : '/'}${path}`;
 };
 
@@ -205,17 +207,21 @@ const NewSplashScreen = ({ navigation }: any) => {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const candidateHosts = Array.from(new Set([
-        `http://${CENTRAL_IP}:${CENTRAL_PORT}`,
-        `http://127.0.0.1:${CENTRAL_PORT}`,
-        `http://10.0.2.2:${CENTRAL_PORT}`,
-      ]));
+      const candidateHosts = Array.from(new Set(
+        USE_CLOUD
+          ? [CLOUD_URL]
+          : [
+              `http://${CENTRAL_IP}:${CENTRAL_PORT}`,
+              `http://127.0.0.1:${CENTRAL_PORT}`,
+              `http://10.0.2.2:${CENTRAL_PORT}`,
+            ]
+      ));
 
       for (const host of candidateHosts) {
         if (!alive) break;
         try {
           const ctrl = new AbortController();
-          const timeout = setTimeout(() => ctrl.abort(), 2000);
+          const timeout = setTimeout(() => ctrl.abort(), USE_CLOUD ? 8000 : 2000);
           const res = await fetch(`${host}/api/settings/splash`, { signal: ctrl.signal });
           clearTimeout(timeout);
 

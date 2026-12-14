@@ -297,21 +297,9 @@ export default function SubcategoriesScreen({ route, navigation }: any) {
           }
 
           if (lottie || sc.lottieConfig?.rawJson) {
-            let directJson = sc.lottieConfig?.rawJson || null;
-            if (!directJson && lottie) {
-              try {
-                const lRes = await fetch(lottie);
-                if (lRes.ok) {
-                  const parsed = await lRes.json();
-                  if (parsed && (parsed.v || parsed.layers)) {
-                    directJson = parsed;
-                  }
-                }
-              } catch (_) {}
-            }
-
+            // Stream remote Lottie JSON directly via URI instead of embedding multi-MB JSON objects into WebView HTML
             lottieCfg = {
-              source: directJson || (lottie ? { uri: lottie } : null),
+              source: lottie ? { uri: lottie } : sc.lottieConfig?.rawJson,
               speed: sc.lottieConfig?.speed || 1.0,
               loop: sc.lottieConfig?.loop !== false,
               autoplay: sc.lottieConfig?.autoplay !== false,

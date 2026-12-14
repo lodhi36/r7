@@ -218,20 +218,25 @@ export const RoleBannerCarousel: React.FC<RoleBannerCarouselProps> = ({
               }
             }
 
-            // If mode allows LOTTIE, add the Lottie item
+            // If mode allows LOTTIE, add the Lottie item cleanly (do not let >3 image banners truncate it)
             if (
               (effectiveMode === 'BOTH' || effectiveMode === 'LOTTIE' || configuredMediaType === 'BOTH' || configuredMediaType === 'LOTTIE') &&
               hasLottie
             ) {
-              uniqueList.push({
+              const lottieItem: BannerItem = {
                 id: `sm_lottie_${sm.screenId}`,
                 mediaType: 'LOTTIE',
                 lottieUrl: sm.lottieUrl,
                 lottieConfig: sm.lottieConfig,
                 title: sm.title || 'Festival Animation',
-                order: uniqueList.length === 0 ? 0 : 2,
+                order: uniqueList.length === 0 ? 0 : 1,
                 updatedAt: sm.publishedAt || sm.updatedAt || '1',
-              });
+              };
+              if (uniqueList.length > 0) {
+                uniqueList.splice(1, 0, lottieItem);
+              } else {
+                uniqueList.push(lottieItem);
+              }
             }
           }
         }
