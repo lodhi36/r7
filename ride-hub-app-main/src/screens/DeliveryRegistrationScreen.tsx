@@ -26,6 +26,7 @@ import { pickCompressedSelfie } from '../utils/imageCompression';
 import { LottieAnimation } from '../components/LottieAnimation';
 import RoleBannerCarousel from '../components/RoleBannerCarousel';
 import { resolveUploadUrl } from '../config/apiConfig';
+import { IS_SINGLE_ROLE_APP } from '../config/appRole';
 import { useSocket } from '../context/SocketContext';
 import { useKeyboardAutoAdjust } from '../hooks/useKeyboardAutoAdjust';
 
@@ -381,7 +382,7 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
       const msg = err.response?.data?.message || 'Failed to send OTP. Please try again.';
       if (err.response?.data?.errorType === 'ROLE_CONFLICT') {
         Alert.alert('Role Restriction', msg, [
-          { text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') },
+          ...(!IS_SINGLE_ROLE_APP ? [{ text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') }] : []),
           { text: 'OK', style: 'cancel' },
         ]);
       } else if (err.response?.data?.notFound && isLogin) {
@@ -438,7 +439,7 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
       const msg = err.response?.data?.message || 'Invalid or expired OTP. Please try again.';
       if (err.response?.data?.errorType === 'ROLE_CONFLICT') {
         Alert.alert('Role Restriction', msg, [
-          { text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') },
+          ...(!IS_SINGLE_ROLE_APP ? [{ text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') }] : []),
           { text: 'OK', style: 'cancel' },
         ]);
       } else {
@@ -537,7 +538,7 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
       const msg = err.response?.data?.message || 'Registration failed. Please try again.';
       if (err.response?.data?.errorType === 'ROLE_CONFLICT') {
         Alert.alert('Role Restriction', msg, [
-          { text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') },
+          ...(!IS_SINGLE_ROLE_APP ? [{ text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') }] : []),
           { text: 'OK', style: 'cancel' },
         ]);
       } else {
@@ -576,7 +577,7 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
       const msg = err.response?.data?.message || 'Login failed. Please check your credentials.';
       if (err.response?.data?.errorType === 'ROLE_CONFLICT') {
         Alert.alert('Role Restriction', msg, [
-          { text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') },
+          ...(!IS_SINGLE_ROLE_APP ? [{ text: 'Change Role', onPress: () => navigation.navigate('RoleSelection') }] : []),
           { text: 'OK', style: 'cancel' },
         ]);
       } else {
@@ -649,14 +650,16 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
               <View>
                 <View style={styles.titleSupportRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                    <TouchableOpacity
-                      onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
-                    >
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
-                    </TouchableOpacity>
+                    {(!IS_SINGLE_ROLE_APP || navigation.canGoBack()) && (
+                      <TouchableOpacity
+                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
+                      </TouchableOpacity>
+                    )}
                     <Text style={[styles.mainTitle, { flexShrink: 1 }]}>Delivery Partner Login</Text>
                   </View>
                   <TouchableOpacity
@@ -729,14 +732,16 @@ export default function DeliveryRegistrationScreen({ route, navigation }: any) {
               <View>
                 <View style={styles.titleSupportRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                    <TouchableOpacity
-                      onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
-                    >
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
-                    </TouchableOpacity>
+                    {(!IS_SINGLE_ROLE_APP || navigation.canGoBack()) && (
+                      <TouchableOpacity
+                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
+                      </TouchableOpacity>
+                    )}
                     <Text style={[styles.mainTitle, { flexShrink: 1 }]}>Join Delivery Fleet</Text>
                   </View>
                   <TouchableOpacity

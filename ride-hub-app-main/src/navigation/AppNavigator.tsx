@@ -7,6 +7,7 @@ import { AuthContext, useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { navigationRef } from '../services/NavigationService';
 import PushNotificationService from '../services/PushNotificationService';
+import { APP_ROLE, IS_SINGLE_ROLE_APP } from '../config/appRole';
 
 
 // Auth Screens
@@ -99,6 +100,15 @@ const AppNavigator = () => {
     colors: { ...DefaultTheme.colors, background: currentColors.background, card: currentColors.surface, text: currentColors.text }
   };
 
+  const RoleLockedFallbackScreen =
+    APP_ROLE === 'CUSTOMER'
+      ? CustomerRegistrationScreen
+      : APP_ROLE === 'SUPPLIER'
+        ? RiderRegistrationScreen
+        : APP_ROLE === 'DELIVERY'
+          ? DeliveryRegistrationScreen
+          : RoleSelectionScreen;
+
   return (
     <NavigationContainer theme={customTheme} ref={navigationRef}>
       <Stack.Navigator
@@ -110,7 +120,11 @@ const AppNavigator = () => {
         initialRouteName="NewSplashScreen"
       >
         <Stack.Screen name="NewSplashScreen" component={NewSplashScreen} />
-        <Stack.Screen name="RoleSelection" component={RoleSelectionScreen} />
+        <Stack.Screen
+          name="RoleSelection"
+          component={IS_SINGLE_ROLE_APP ? RoleLockedFallbackScreen : RoleSelectionScreen}
+          initialParams={IS_SINGLE_ROLE_APP ? { initialMode: 'login' } : undefined}
+        />
         <Stack.Screen name="SplashScreen" component={SplashScreen} />
         <Stack.Screen name="AppIntro" component={AppIntroScreen} />
         <Stack.Screen name="CustomerRegistration" component={CustomerRegistrationScreen} initialParams={{ initialMode: 'signup' }} />

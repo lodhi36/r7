@@ -5,6 +5,7 @@ import api, { clearApiCachedAuth } from '../services/api';
 import { ThemeContext } from './ThemeContext';
 import { rideStore } from '../services/rideStore';
 import { CartService } from '../services/CartService';
+import { APP_ROLE, IS_SINGLE_ROLE_APP, getRoleLoginRoute } from '../config/appRole';
 
 export interface User {
   _id?: string;
@@ -123,7 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const loadUser = async () => {
       try {
-        const activeRoleRaw = await AsyncStorage.getItem('activeRole');
+        const activeRoleRaw = IS_SINGLE_ROLE_APP ? APP_ROLE : await AsyncStorage.getItem('activeRole');
         const activeRole = normalizeStoredRole(activeRoleRaw);
         const delivTok = await AsyncStorage.getItem('deliveryToken');
         const suppTok = await AsyncStorage.getItem('supplierToken');
@@ -369,7 +370,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       let targetRole = targetRoleParam;
 
       if (!targetRole) {
-        if (activeRole === 'SUPPLIER' || user?.role === 'supplier' || user?.role === 'seller_partner') {
+        if (IS_SINGLE_ROLE_APP) {
+          targetRole = APP_ROLE as 'CUSTOMER' | 'SUPPLIER' | 'DELIVERY';
+        } else if (activeRole === 'SUPPLIER' || user?.role === 'supplier' || user?.role === 'seller_partner') {
           targetRole = 'SUPPLIER';
         } else if (activeRole === 'DELIVERY' || user?.role === 'rider' || user?.role === 'delivery_partner' || user?.role === 'provider') {
           targetRole = 'DELIVERY';
@@ -505,7 +508,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (navigationRef.isReady()) {
       navigationRef.reset({
         index: 0,
-        routes: [{ name: 'RoleSelection' }],
+        routes: [{ name: IS_SINGLE_ROLE_APP ? getRoleLoginRoute() : 'RoleSelection' }],
       });
     }
   };

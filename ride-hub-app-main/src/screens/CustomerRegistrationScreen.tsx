@@ -28,6 +28,7 @@ import HindiTermsModal from '../components/HindiTermsModal';
 import { LottieAnimation } from '../components/LottieAnimation';
 import RoleBannerCarousel from '../components/RoleBannerCarousel';
 import { resolveUploadUrl } from '../config/apiConfig';
+import { IS_SINGLE_ROLE_APP } from '../config/appRole';
 import { useKeyboardAutoAdjust } from '../hooks/useKeyboardAutoAdjust';
 
 const { width, height } = Dimensions.get('window');
@@ -608,14 +609,16 @@ export default function CustomerRegistrationScreen({ route, navigation }: any) {
               <View style={styles.authCardContainer}>
                 <View style={styles.titleSupportRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                    <TouchableOpacity
-                      onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
-                    >
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
-                    </TouchableOpacity>
+                    {(!IS_SINGLE_ROLE_APP || navigation.canGoBack()) && (
+                      <TouchableOpacity
+                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
+                      </TouchableOpacity>
+                    )}
                     <Text style={styles.formSectionTitle}>Customer Login</Text>
                   </View>
                   <TouchableOpacity
@@ -694,14 +697,16 @@ export default function CustomerRegistrationScreen({ route, navigation }: any) {
               <View style={styles.authCardContainer}>
                 <View style={styles.titleSupportRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                    <TouchableOpacity
-                      onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
-                    >
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
-                    </TouchableOpacity>
+                    {(!IS_SINGLE_ROLE_APP || navigation.canGoBack()) && (
+                      <TouchableOpacity
+                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('RoleSelection'))}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>←</Text>
+                      </TouchableOpacity>
+                    )}
                     <Text style={styles.formSectionTitle}>Customer Registration</Text>
                   </View>
                   <TouchableOpacity

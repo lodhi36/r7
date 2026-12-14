@@ -22,7 +22,7 @@ react {
     //   The list of variants to that are debuggable. For those we're going to
     //   skip the bundling of the JS bundle and the assets. Default is "debug", "debugOptimized".
     //   If you add flavors like lite, prod, etc. you'll have to list your debuggableVariants.
-    // debuggableVariants = ["liteDebug", "liteDebugOptimized", "prodDebug", "prodDebugOptimized"]
+    debuggableVariants = ["customerDebug", "supplierDebug", "deliveryDebug"]
 
     /* Bundling */
     //   A list containing the node command and its flags. Default is just 'node'.
@@ -79,12 +79,34 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.ridehub.multivendor"
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.ridehub.multivendor"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        buildConfigField "String", "APP_ROLE", "\"MULTIVENDOR\""
+    }
+    flavorDimensions += "role"
+    productFlavors {
+        customer {
+            dimension "role"
+            applicationId "com.ridehub.customer"
+            buildConfigField "String", "APP_ROLE", "\"CUSTOMER\""
+        }
+        supplier {
+            dimension "role"
+            applicationId "com.ridehub.supplier"
+            buildConfigField "String", "APP_ROLE", "\"SUPPLIER\""
+        }
+        delivery {
+            dimension "role"
+            applicationId "com.ridehub.delivery"
+            buildConfigField "String", "APP_ROLE", "\"DELIVERY\""
+        }
     }
     signingConfigs {
         debug {

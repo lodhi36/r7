@@ -18,6 +18,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io } from 'socket.io-client';
 import { CLOUD_URL, CENTRAL_IP, CENTRAL_PORT, SOCKET_URL, USE_CLOUD, resolveUploadUrl } from '../config/apiConfig';
+import { APP_ROLE, IS_SINGLE_ROLE_APP, getRoleLoginRoute } from '../config/appRole';
 import { LottieAnimation } from '../components/LottieAnimation';
 import FastStorage from '../services/FastStorage';
 import restaurantDataService from '../services/RestaurantDataService';
@@ -153,6 +154,55 @@ const NewSplashScreen = ({ navigation }: any) => {
     let alive = true;
     (async () => {
       try {
+        if (IS_SINGLE_ROLE_APP) {
+          await AsyncStorage.setItem('activeRole', APP_ROLE);
+          if (APP_ROLE === 'CUSTOMER') {
+            const [cTok, cUser] = await AsyncStorage.multiGet(['customerToken', 'customerUser']).then((r) => [r[0][1], r[1][1]]);
+            if (alive) setResolvedScreen(cTok || cUser ? 'CustomerHomeScreen' : 'CustomerLogin');
+            return;
+          }
+          if (APP_ROLE === 'SUPPLIER') {
+            const [sTok, sUser] = await AsyncStorage.multiGet(['supplierToken', 'supplierUser']).then((r) => [r[0][1], r[1][1]]);
+            if (sTok || sUser) {
+              try {
+                const u = JSON.parse(sUser || '{}');
+                const approved =
+                  u?.isApproved === true ||
+                  String(u?.approvalStatus || '').toUpperCase() === 'APPROVED' ||
+                  String(u?.status || '').toUpperCase() === 'APPROVED';
+                if (!approved) {
+                  if (alive) setResolvedScreen('SellerPendingApprovalScreen');
+                  return;
+                }
+              } catch (_) {}
+              if (alive) setResolvedScreen('RiderHomeScreen');
+              return;
+            }
+            if (alive) setResolvedScreen('SupplierLogin');
+            return;
+          }
+          if (APP_ROLE === 'DELIVERY') {
+            const [dTok, dUser] = await AsyncStorage.multiGet(['deliveryToken', 'deliveryUser']).then((r) => [r[0][1], r[1][1]]);
+            if (dTok || dUser) {
+              try {
+                const u = JSON.parse(dUser || '{}');
+                const approved =
+                  u?.isApproved === true ||
+                  String(u?.approvalStatus || 'PENDING').toUpperCase() === 'APPROVED' ||
+                  String(u?.status || '').toUpperCase() === 'APPROVED';
+                if (!approved) {
+                  if (alive) setResolvedScreen('DeliveryPendingApprovalScreen');
+                  return;
+                }
+              } catch (_) {}
+              if (alive) setResolvedScreen('DeliveryRiderHomeScreen');
+              return;
+            }
+            if (alive) setResolvedScreen('DeliveryLogin');
+            return;
+          }
+        }
+
         const role   = ((await AsyncStorage.getItem('activeRole')) || '').toUpperCase();
         const cTok   = await AsyncStorage.getItem('customerToken');
         const dTok   = await AsyncStorage.getItem('deliveryToken');
@@ -198,7 +248,7 @@ const NewSplashScreen = ({ navigation }: any) => {
         }
         if (sTok && sUser) { if (alive) setResolvedScreen('RiderHomeScreen'); return; }
       } catch (_) {}
-      if (alive) setResolvedScreen('RoleSelection');
+      if (alive) setResolvedScreen(IS_SINGLE_ROLE_APP ? getRoleLoginRoute() : 'RoleSelection');
     })();
     return () => { alive = false; };
   }, []);
@@ -255,6 +305,7 @@ const NewSplashScreen = ({ navigation }: any) => {
 
   // 4. Silent CustomerHome Data Prewarm during 1.5s splash (0ms home paint)
   useEffect(() => {
+    if (IS_SINGLE_ROLE_APP && APP_ROLE !== 'CUSTOMER') return;
     let mounted = true;
     const prewarmHome = async () => {
       try {
