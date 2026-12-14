@@ -397,6 +397,9 @@ const NewSplashScreen = ({ navigation }: any) => {
             const u = resolveUploadUrl(item?.imageUrl || item?.mediaUrl);
             if (u && !u.startsWith('data:')) Image.prefetch(u).catch(() => {});
           });
+        } else if (bannerRes || smRes) {
+          FastStorage.removeItem('@cached_role_banners_USER');
+          AsyncStorage.removeItem('@cached_role_banners_USER').catch(() => {});
         }
 
         // Cache categories
@@ -448,8 +451,11 @@ const NewSplashScreen = ({ navigation }: any) => {
         const sid = String(data?.screenId || '').toUpperCase();
         if (sid === ROLE_SPLASH_SCREEN_ID || sid === 'SPLASH_SCREEN') {
           const mode = String(data?.displayMode || data?.currentMediaType || '').toUpperCase();
-          const next = (mode === 'LOTTIE' ? (data?.lottieUrl || data?.mediaUrl || data?.imageUrl) : (data?.imageUrl || data?.mediaUrl || data?.lottieUrl || '')).trim();
-          if (next) applyMedia(next);
+          const isRemoved = data?.isActive === false || mode === 'NONE';
+          const next = isRemoved
+            ? ''
+            : (mode === 'LOTTIE' ? (data?.lottieUrl || data?.mediaUrl || data?.imageUrl) : (data?.imageUrl || data?.mediaUrl || data?.lottieUrl || '')).trim();
+          applyMedia(next);
         }
       });
       socket.on('screen_media_splash_screen', handleUpdate);

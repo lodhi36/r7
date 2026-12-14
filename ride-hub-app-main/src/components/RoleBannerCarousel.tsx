@@ -335,19 +335,24 @@ export const RoleBannerCarousel: React.FC<RoleBannerCarouselProps> = ({
     };
 
     const handleBannerDelete = (payload?: any) => {
-      const deletedId = payload?.id || payload?._id;
+      const deletedId = typeof payload === 'string' ? payload : (payload?.id || payload?._id);
+      const normTarget = (target || 'USER').toUpperCase();
+      const cacheKey = `@cached_role_banners_${normTarget}`;
       if (deletedId) {
         setBanners((prev) => {
-          const next = prev.filter((b) => (b._id || b.id) !== deletedId);
-          const normTarget = (target || 'USER').toUpperCase();
-          const cacheKey = `@cached_role_banners_${normTarget}`;
+          const next = prev.filter((b) => String(b._id || b.id) !== String(deletedId));
           if (next.length > 0) {
+            FastStorage.setItemSync(cacheKey, next, 30 * 60 * 1000);
             AsyncStorage.setItem(cacheKey, JSON.stringify(next)).catch(() => {});
           } else {
+            FastStorage.removeItem(cacheKey);
             AsyncStorage.removeItem(cacheKey).catch(() => {});
           }
           return next;
         });
+      } else {
+        FastStorage.removeItem(cacheKey);
+        AsyncStorage.removeItem(cacheKey).catch(() => {});
       }
       fetchBanners();
     };
