@@ -7,6 +7,44 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:370398693339:android:6125b9fd5ce2a030fe89fe",
+        "android_client_info": {
+          "package_name": "com.ridehub.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgsXZcYK-D07CrwdIumhgrDlkzdTKypcU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:370398693339:android:0f4e4d3cb5c9a545fe89fe",
+        "android_client_info": {
+          "package_name": "com.ridehub.delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgsXZcYK-D07CrwdIumhgrDlkzdTKypcU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:370398693339:android:d02bc7a5aad36bb6fe89fe",
         "android_client_info": {
           "package_name": "com.ridehub.multivendor"
@@ -26,47 +64,9 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:370398693339:android:d02bc7a5aad36bb6fe89fe",
-        "android_client_info": {
-          "package_name": "com.ridehub.customer"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCgsXZcYK-D07CrwdIumhgrDlkzdTKypcU"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:370398693339:android:d02bc7a5aad36bb6fe89fe",
+        "mobilesdk_app_id": "1:370398693339:android:e8783d9c4063b774fe89fe",
         "android_client_info": {
           "package_name": "com.ridehub.supplier"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCgsXZcYK-D07CrwdIumhgrDlkzdTKypcU"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:370398693339:android:d02bc7a5aad36bb6fe89fe",
-        "android_client_info": {
-          "package_name": "com.ridehub.delivery"
         }
       },
       "oauth_client": [],
