@@ -1,0 +1,423 @@
+/**
+ * NewSplashScreen — 100% Real Dynamic Admin Splash Screen (ZERO DUMMY)
+ *
+ * Requirements:
+ *  - NO SKIP BUTTON: Completely removed.
+ *  - 1.5 Second Duration: Fixed ultra-fast 1500ms.
+ *  - Instant Rendering: Cached in memory & AsyncStorage so it never reloads or flickers.
+ *  - Real Animation / Real Image: Strictly only media uploaded by Admin.
+ *  - Real-time Socket.IO: Live background sync without disturbing the current screen.
+ */
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  View,
+  Image,
+  StyleSheet,
+  StatusBar,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io } from 'socket.io-client';
+import { CENTRAL_IP, CENTRAL_PORT, SOCKET_URL, resolveUploadUrl } from '../config/apiConfig';
+import { LottieAnimation } from '../components/LottieAnimation';
+import FastStorage from '../services/FastStorage';
+import restaurantDataService from '../services/RestaurantDataService';
+import api from '../services/api';
+
+// Safe multi-host resolver for physical phone, Wi-Fi, USB adb, & emulator
+let activeHost = `http://${CENTRAL_IP}:${CENTRAL_PORT}`;
+
+const toAbsUrl = (path: string): string => {
+  if (!path) return '';
+  if (path.startsWith('http')) return path;
+  return `${activeHost}${path.startsWith('/') ? '' : '/'}${path}`;
+};
+
+const isAnimationPath = (p?: string | null): boolean => {
+  if (!p) return false;
+  const clean = p.trim().toLowerCase().split('?')[0];
+  return clean.endsWith('.json') || clean.endsWith('.lottie');
+};
+
+const CACHE_MEDIA_KEY = '@ridehub_admin_splash_media_v4';
+const CACHE_JSON_KEY  = '@ridehub_admin_splash_json_v4';
+
+// In-memory module cache for instant 0ms access without disk read latency
+let memoryCache: {
+  path: string;
+  isAnim: boolean;
+  animJson: any;
+  absUrl: string;
+} | null = null;
+
+const SPLASH_DURATION_MS = 1500; // 1.5 seconds ultra-fast
+
+const NewSplashScreen = ({ navigation }: any) => {
+  const hasNavigated = useRef(false);
+  const [resolvedScreen, setResolvedScreen] = useState<string>('CustomerHomeScreen');
+  const [activeType, setActiveType]         = useState<'idle' | 'animation' | 'image'>(() => {
+    if (memoryCache?.path) {
+      return memoryCache.isAnim && memoryCache.animJson ? 'animation' : (memoryCache.absUrl ? 'image' : 'idle');
+    }
+    return 'idle';
+  });
+  const [animJson, setAnimJson]             = useState<any>(() => memoryCache?.animJson || null);
+  const [imageUrl, setImageUrl]             = useState<string>(() => (memoryCache && !memoryCache.isAnim ? memoryCache.absUrl : ''));
+
+  // Ultra-fast media loader with disk + memory caching
+  const applyMedia = useCallback(async (mediaPath: string) => {
+    const clean = (mediaPath || '').trim();
+
+    if (!clean) {
+      memoryCache = null;
+      setActiveType('idle');
+      setAnimJson(null);
+      setImageUrl('');
+      AsyncStorage.removeItem(CACHE_MEDIA_KEY).catch(() => {});
+      AsyncStorage.removeItem(CACHE_JSON_KEY).catch(() => {});
+      return;
+    }
+
+    const absUrl = toAbsUrl(clean);
+    const isAnim = isAnimationPath(clean);
+
+    // If identical to current memory cache, avoid reload/re-render
+    if (memoryCache && memoryCache.path === clean) {
+      if (isAnim && memoryCache.animJson) {
+        setAnimJson(memoryCache.animJson);
+        setActiveType('animation');
+        return;
+      } else if (!isAnim) {
+        setImageUrl(absUrl);
+        setActiveType('image');
+        return;
+      }
+    }
+
+    if (isAnim) {
+      try {
+        const res = await fetch(absUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const parsed = await res.json();
+        if (parsed && (parsed.v || parsed.layers || parsed.assets)) {
+          memoryCache = { path: clean, isAnim: true, animJson: parsed, absUrl };
+          setAnimJson(parsed);
+          setImageUrl('');
+          setActiveType('animation');
+          AsyncStorage.setItem(CACHE_MEDIA_KEY, clean).catch(() => {});
+          try {
+            AsyncStorage.setItem(CACHE_JSON_KEY, JSON.stringify(parsed)).catch(() => {});
+          } catch (_) {}
+          return;
+        }
+      } catch (_) {}
+    }
+
+    // Static image
+    memoryCache = { path: clean, isAnim: false, animJson: null, absUrl };
+    setImageUrl(absUrl);
+    setAnimJson(null);
+    setActiveType('image');
+    AsyncStorage.setItem(CACHE_MEDIA_KEY, clean).catch(() => {});
+    AsyncStorage.removeItem(CACHE_JSON_KEY).catch(() => {});
+  }, []);
+
+  // 1. Instant Cache Hydration on Mount (0ms)
+  useEffect(() => {
+    if (memoryCache) return;
+
+    AsyncStorage.multiGet([CACHE_MEDIA_KEY, CACHE_JSON_KEY]).then(([[_, cachedPath], [__, cachedJson]]) => {
+      if (!cachedPath) return;
+      const isAnim = isAnimationPath(cachedPath);
+      const absUrl = toAbsUrl(cachedPath);
+
+      if (isAnim && cachedJson) {
+        try {
+          const parsed = JSON.parse(cachedJson);
+          memoryCache = { path: cachedPath, isAnim: true, animJson: parsed, absUrl };
+          setAnimJson(parsed);
+          setActiveType('animation');
+          return;
+        } catch (_) {}
+      } else if (!isAnim) {
+        memoryCache = { path: cachedPath, isAnim: false, animJson: null, absUrl };
+        setImageUrl(absUrl);
+        setActiveType('image');
+      }
+    }).catch(() => {});
+  }, []);
+
+  // 2. Resolve target screen in parallel (instant)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const role   = ((await AsyncStorage.getItem('activeRole')) || '').toUpperCase();
+        const cTok   = await AsyncStorage.getItem('customerToken');
+        const dTok   = await AsyncStorage.getItem('deliveryToken');
+        const sTok   = await AsyncStorage.getItem('supplierToken');
+        const cUser  = await AsyncStorage.getItem('customerUser');
+        const dUser  = await AsyncStorage.getItem('deliveryUser');
+        const sUser  = await AsyncStorage.getItem('supplierUser');
+
+        if ((role === 'DELIVERY' || role === 'RIDER') && (dTok || dUser)) {
+          try {
+            const u = JSON.parse(dUser || '{}');
+            const isApproved =
+              u?.isApproved === true ||
+              String(u?.approvalStatus || 'PENDING').toUpperCase() === 'APPROVED' ||
+              String(u?.status || '').toUpperCase() === 'APPROVED';
+            if (!isApproved) {
+              if (alive) setResolvedScreen('DeliveryPendingApprovalScreen'); return;
+            }
+          } catch (_) {}
+          if (alive) setResolvedScreen('DeliveryRiderHomeScreen'); return;
+        }
+        if (role === 'CUSTOMER' && (cTok || cUser)) {
+          if (alive) setResolvedScreen('CustomerHomeScreen'); return;
+        }
+        if (role === 'SUPPLIER' && (sTok || sUser)) {
+          try {
+            const u = JSON.parse(sUser || '{}');
+            if (u?.approvalStatus !== 'APPROVED') {
+              if (alive) setResolvedScreen('SellerPendingApprovalScreen'); return;
+            }
+          } catch (_) {}
+          if (alive) setResolvedScreen('RiderHomeScreen'); return;
+        }
+        if (cTok && cUser) { if (alive) setResolvedScreen('CustomerHomeScreen'); return; }
+        if (dTok && dUser) {
+          try {
+            const u = JSON.parse(dUser || '{}');
+            if (String(u?.approvalStatus || 'PENDING').toUpperCase() !== 'APPROVED') {
+              if (alive) setResolvedScreen('DeliveryPendingApprovalScreen'); return;
+            }
+          } catch (_) {}
+          if (alive) setResolvedScreen('DeliveryRiderHomeScreen'); return;
+        }
+        if (sTok && sUser) { if (alive) setResolvedScreen('RiderHomeScreen'); return; }
+      } catch (_) {}
+      if (alive) setResolvedScreen('RoleSelection');
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // 3. Background Admin Media Fetch (never blocks rendering)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const candidateHosts = Array.from(new Set([
+        `http://${CENTRAL_IP}:${CENTRAL_PORT}`,
+        `http://127.0.0.1:${CENTRAL_PORT}`,
+        `http://10.0.2.2:${CENTRAL_PORT}`,
+      ]));
+
+      for (const host of candidateHosts) {
+        if (!alive) break;
+        try {
+          const ctrl = new AbortController();
+          const timeout = setTimeout(() => ctrl.abort(), 2000);
+          const res = await fetch(`${host}/api/settings/splash`, { signal: ctrl.signal });
+          clearTimeout(timeout);
+
+          if (res.ok && alive) {
+            activeHost = host;
+            const json = await res.json();
+            const splash = json?.splashScreen || json?.config || json?.data || {};
+            const target = (splash.splashImage || splash.animationUrl || '').trim();
+            if (target) {
+              await applyMedia(target);
+              return;
+            }
+          }
+
+          // Secondary check: ScreenMedia
+          const smRes = await fetch(`${host}/api/screen-media/SPLASH_SCREEN`);
+          if (smRes.ok && alive) {
+            activeHost = host;
+            const smJson = await smRes.json();
+            const smTarget = (smJson?.screen?.mediaUrl || smJson?.screen?.lottieUrl || smJson?.screen?.imageUrl || '').trim();
+            if (smTarget) {
+              await applyMedia(smTarget);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+    })();
+    return () => { alive = false; };
+  }, [applyMedia]);
+
+  // 4. Silent CustomerHome Data Prewarm during 1.5s splash (0ms home paint)
+  useEffect(() => {
+    let mounted = true;
+    const prewarmHome = async () => {
+      try {
+        restaurantDataService.preload().catch(() => {});
+        const [bannerRes, smRes, catRes] = await Promise.all([
+          api.get('/banner?target=USER&status=Active', { timeout: 3500 }).catch(() => null),
+          api.get('/screen-media/CUSTOMER_HOME', { timeout: 3500 }).catch(() => null),
+          api.get('/categories', { timeout: 3500 }).catch(() => null),
+        ]);
+        if (!mounted) return;
+
+        // Cache CUSTOMER banners for RoleBannerCarousel
+        const bannerList: any[] = [];
+        const seen = new Set<string>();
+        const rawBanners = Array.isArray(bannerRes?.data?.data) ? bannerRes.data.data : [];
+        rawBanners
+          .filter((b: any) => {
+            const t = String(b?.target || 'USER').toUpperCase();
+            return t === 'USER' || t === 'CUSTOMER' || t === 'HOME' || t === 'ALL' || !b?.target;
+          })
+          .sort((a: any, b: any) => Number(a?.order || 0) - Number(b?.order || 0))
+          .forEach((b: any) => {
+            const raw = String(b?.imageUrl || b?.mediaUrl || '').split('?')[0].trim();
+            if (raw && !seen.has(raw)) {
+              seen.add(raw);
+              bannerList.push(b);
+            }
+          });
+        const sm = smRes?.data?.screen;
+        if (sm && sm.isActive !== false && String(sm.displayMode || '').toUpperCase() !== 'NONE') {
+          const smRaw = String(sm.imageUrl || sm.mediaUrl || '').split('?')[0].trim();
+          if (smRaw && !seen.has(smRaw)) {
+            seen.add(smRaw);
+            bannerList.unshift({
+              id: `sm_img_${sm.screenId}`,
+              mediaType: 'IMAGE',
+              imageUrl: sm.imageUrl || sm.mediaUrl,
+              mediaUrl: sm.mediaUrl || sm.imageUrl,
+              title: sm.title || 'Banner',
+              order: 0,
+              updatedAt: sm.publishedAt || sm.updatedAt || '1',
+            });
+          }
+        }
+        if (bannerList.length > 0) {
+          const top = bannerList.slice(0, 4);
+          FastStorage.setItemSync('@cached_role_banners_USER', top, 30 * 60 * 1000);
+          AsyncStorage.setItem('@cached_role_banners_USER', JSON.stringify(top)).catch(() => {});
+          top.forEach((item) => {
+            const u = resolveUploadUrl(item?.imageUrl || item?.mediaUrl);
+            if (u && !u.startsWith('data:')) Image.prefetch(u).catch(() => {});
+          });
+        }
+
+        // Cache categories
+        if (catRes?.data?.success && Array.isArray(catRes.data.categories)) {
+          const activeCats = catRes.data.categories.filter(
+            (c: any) => c.isActive !== false && c.image && typeof c.image === 'string' && c.image.trim() !== ''
+          );
+          if (activeCats.length > 0) {
+            const dynamicList = [
+              { id: 'all', _id: 'all', name: 'All Services', icon: '⚡', isAll: true, isActive: true },
+              ...activeCats.map((c: any) => ({
+                id: c._id || c.id,
+                _id: c._id || c.id,
+                name: c.name,
+                icon: c.icon || 'store',
+                image: c.image || '',
+                description: c.description || '',
+                isActive: c.isActive !== false,
+                subcategories: c.subcategories || [],
+              })),
+            ];
+            FastStorage.setItemSync('@cached_customer_categories', dynamicList, 60 * 60 * 1000);
+            AsyncStorage.setItem('@cached_customer_categories', JSON.stringify(dynamicList)).catch(() => {});
+          }
+        }
+      } catch (_) {}
+    };
+    prewarmHome();
+    return () => { mounted = false; };
+  }, []);
+
+  // 4. Background Real-time Socket.IO Sync (updates without reload)
+  useEffect(() => {
+    let socket: any = null;
+    try {
+      socket = io(SOCKET_URL, {
+        transports: ['websocket', 'polling'],
+        timeout: 3000,
+      });
+
+      const handleUpdate = (data: any) => {
+        const target = (data?.splashImage || data?.mediaUrl || data?.animationUrl || '').trim();
+        applyMedia(target);
+      };
+
+      socket.on('splash_screen_updated', handleUpdate);
+      socket.on('splash_updated', handleUpdate);
+      socket.on('screen_media_updated', (data: any) => {
+        if (data?.screenId === 'SPLASH_SCREEN' || data?.screenId === 'splash_screen') {
+          handleUpdate(data);
+        }
+      });
+      socket.on('screen_media_splash_screen', handleUpdate);
+    } catch (_) {}
+
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, [applyMedia]);
+
+  const navigateToTarget = () => {
+    if (hasNavigated.current) return;
+    hasNavigated.current = true;
+    if (navigation) {
+      navigation.replace(resolvedScreen);
+    }
+  };
+
+  // 5. Ultra-fast fixed 1.5s timer (1500 ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      navigateToTarget();
+    }, SPLASH_DURATION_MS);
+
+    return () => clearTimeout(timer);
+  }, [resolvedScreen]);
+
+  return (
+    <View style={styles.container}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+
+      {/* 1. Real Admin Animation (Crisp High-DPI canvas smoothing) */}
+      {activeType === 'animation' && animJson ? (
+        <LottieAnimation
+          source={animJson}
+          width="100%"
+          height="100%"
+          loop={true}
+          autoPlay={true}
+          renderer="canvas"
+          preserveAspectRatio="xMidYMid slice"
+          style={styles.fillAbsolute}
+        />
+      ) : null}
+
+      {/* 2. Real Admin Image (Edge-to-edge fullscreen) */}
+      {activeType === 'image' && imageUrl ? (
+        <Image
+          source={{ uri: imageUrl }}
+          style={styles.fillAbsolute}
+          resizeMode="cover"
+        />
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  fillAbsolute: {
+    ...StyleSheet.absoluteFill,
+    width: '100%',
+    height: '100%',
+  },
+});
+
+export default NewSplashScreen;
