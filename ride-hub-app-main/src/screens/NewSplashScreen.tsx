@@ -65,7 +65,8 @@ const SPLASH_DURATION_MS = 1500; // 1.5 seconds ultra-fast
 
 const NewSplashScreen = ({ navigation }: any) => {
   const hasNavigated = useRef(false);
-  const [resolvedScreen, setResolvedScreen] = useState<string>('CustomerHomeScreen');
+  const [resolvedScreen, setResolvedScreen] = useState<string | null>(null);
+  const [mediaCheckDone, setMediaCheckDone] = useState<boolean>(() => Boolean(memoryCache?.path));
   const [activeType, setActiveType]         = useState<'idle' | 'animation' | 'image'>(() => {
     if (memoryCache?.path) {
       return memoryCache.isAnim && memoryCache.animJson ? 'animation' : (memoryCache.absUrl ? 'image' : 'idle');
@@ -279,29 +280,30 @@ const NewSplashScreen = ({ navigation }: any) => {
       for (const host of candidateHosts) {
         if (!alive) break;
         try {
-          // 1. Primary check: Dedicated per-role Splash Screen (CUSTOMER_SPLASH / SUPPLIER_SPLASH / DELIVERY_SPLASH)
+          // 1. Single-role apps strictly show ONLY their dedicated Admin splash (zero shared/dummy fallback)
           if (IS_SINGLE_ROLE_APP) {
             const roleCtrl = new AbortController();
-            const roleTmr = setTimeout(() => roleCtrl.abort(), USE_CLOUD ? 8000 : 2500);
+            const roleTmr = setTimeout(() => roleCtrl.abort(), USE_CLOUD ? 4500 : 2200);
             const roleSmRes = await fetch(`${host}/api/screen-media/${ROLE_SPLASH_SCREEN_ID}`, { signal: roleCtrl.signal }).catch(() => null);
             clearTimeout(roleTmr);
             if (roleSmRes && roleSmRes.ok && alive) {
               activeHost = host;
               const roleSmJson = await roleSmRes.json();
               const sc = roleSmJson?.screen;
-              if (sc && sc.isActive !== false && String(sc.displayMode || '').toUpperCase() !== 'NONE') {
-                const mode = String(sc.displayMode || sc.currentMediaType || '').toUpperCase();
-                const roleTarget = (
-                  mode === 'LOTTIE'
-                    ? (sc.lottieUrl || sc.mediaUrl || sc.imageUrl)
-                    : (sc.lottieUrl && mode === 'BOTH' ? (sc.imageUrl || sc.mediaUrl || sc.lottieUrl) : (sc.imageUrl || sc.mediaUrl || sc.lottieUrl))
-                 || '').trim();
-                if (roleTarget) {
-                  await applyMedia(roleTarget);
-                  return;
-                }
-              }
+              const isEnabled = sc && sc.isActive !== false && String(sc.displayMode || '').toUpperCase() !== 'NONE' && String(sc.currentMediaType || '').toUpperCase() !== 'NONE';
+              const mode = String(sc?.displayMode || sc?.currentMediaType || '').toUpperCase();
+              const roleTarget = isEnabled
+                ? (
+                    mode === 'LOTTIE'
+                      ? (sc.lottieUrl || sc.mediaUrl || sc.imageUrl)
+                      : (sc.imageUrl || sc.mediaUrl || sc.lottieUrl)
+                  || '').trim()
+                : '';
+              await applyMedia(roleTarget);
+              if (alive) setMediaCheckDone(true);
+              return;
             }
+            continue;
           }
 
           const ctrl = new AbortController();
@@ -316,11 +318,12 @@ const NewSplashScreen = ({ navigation }: any) => {
             const target = (splash.splashImage || splash.animationUrl || '').trim();
             if (target) {
               await applyMedia(target);
+              if (alive) setMediaCheckDone(true);
               return;
             }
           }
 
-          // Secondary check: Shared ScreenMedia SPLASH_SCREEN
+          // Secondary check: Shared ScreenMedia SPLASH_SCREEN (Multivendor fallback only)
           const smRes = await fetch(`${host}/api/screen-media/SPLASH_SCREEN`);
           if (smRes.ok && alive) {
             activeHost = host;
@@ -331,13 +334,13 @@ const NewSplashScreen = ({ navigation }: any) => {
                 ? (sc?.lottieUrl || sc?.mediaUrl || sc?.imageUrl)
                 : (sc?.imageUrl || sc?.mediaUrl || sc?.lottieUrl)
             || '').trim();
-            if (smTarget) {
-              await applyMedia(smTarget);
-              return;
-            }
+            await applyMedia(smTarget);
+            if (alive) setMediaCheckDone(true);
+            return;
           }
         } catch (_) {}
       }
+      if (alive) setMediaCheckDone(true);
     })();
     return () => { alive = false; };
   }, [applyMedia]);
@@ -445,11 +448,17 @@ const NewSplashScreen = ({ navigation }: any) => {
         applyMedia(target);
       };
 
-      socket.on('splash_screen_updated', handleUpdate);
-      socket.on('splash_updated', handleUpdate);
+      if (!IS_SINGLE_ROLE_APP) {
+        socket.on('splash_screen_updated', handleUpdate);
+        socket.on('splash_updated', handleUpdate);
+        socket.on('screen_media_splash_screen', handleUpdate);
+      }
       socket.on('screen_media_updated', (data: any) => {
         const sid = String(data?.screenId || '').toUpperCase();
-        if (sid === ROLE_SPLASH_SCREEN_ID || sid === 'SPLASH_SCREEN') {
+        const matchesThisApp = IS_SINGLE_ROLE_APP
+          ? sid === ROLE_SPLASH_SCREEN_ID
+          : (sid === ROLE_SPLASH_SCREEN_ID || sid === 'SPLASH_SCREEN');
+        if (matchesThisApp) {
           const mode = String(data?.displayMode || data?.currentMediaType || '').toUpperCase();
           const isRemoved = data?.isActive === false || mode === 'NONE';
           const next = isRemoved
@@ -458,7 +467,6 @@ const NewSplashScreen = ({ navigation }: any) => {
           applyMedia(next);
         }
       });
-      socket.on('screen_media_splash_screen', handleUpdate);
     } catch (_) {}
 
     return () => {
@@ -466,22 +474,36 @@ const NewSplashScreen = ({ navigation }: any) => {
     };
   }, [applyMedia]);
 
-  const navigateToTarget = () => {
+  const navigateToTarget = useCallback((targetRoute?: string | null) => {
     if (hasNavigated.current) return;
+    const routeName = targetRoute || resolvedScreen;
+    if (!routeName) return;
     hasNavigated.current = true;
     if (navigation) {
-      navigation.replace(resolvedScreen);
+      navigation.replace(routeName);
     }
-  };
+  }, [navigation, resolvedScreen]);
 
-  // 5. Ultra-fast fixed 1.5s timer (1500 ms)
+  // 5. Show Admin Splash cleanly when present (1.5s); skip immediately when Admin has no splash uploaded (no dummy wait)
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigateToTarget();
-    }, SPLASH_DURATION_MS);
-
-    return () => clearTimeout(timer);
-  }, [resolvedScreen]);
+    if (!resolvedScreen) return;
+    if (activeType !== 'idle') {
+      const timer = setTimeout(() => {
+        navigateToTarget(resolvedScreen);
+      }, SPLASH_DURATION_MS);
+      return () => clearTimeout(timer);
+    }
+    if (mediaCheckDone) {
+      const quickTimer = setTimeout(() => {
+        navigateToTarget(resolvedScreen);
+      }, 80);
+      return () => clearTimeout(quickTimer);
+    }
+    const maxWaitTimer = setTimeout(() => {
+      navigateToTarget(resolvedScreen);
+    }, 3500);
+    return () => clearTimeout(maxWaitTimer);
+  }, [resolvedScreen, activeType, mediaCheckDone, navigateToTarget]);
 
   return (
     <View style={styles.container}>
