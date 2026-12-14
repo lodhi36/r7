@@ -136,7 +136,10 @@ export const RoleBannerCarousel: React.FC<RoleBannerCarouselProps> = ({
           if (normTarget === 'RIDER') {
             return t === 'RIDER' || t === 'DELIVERY';
           }
-          return t === 'USER' || t === 'CUSTOMER' || t === 'HOME' || t === 'ALL' || !b.target;
+          if (normTarget === 'USER' || normTarget === 'CUSTOMER' || normTarget === 'HOME') {
+            return t === 'USER' || t === 'CUSTOMER' || t === 'HOME' || t === 'ALL' || !b.target;
+          }
+          return t === normTarget;
         });
       }
 

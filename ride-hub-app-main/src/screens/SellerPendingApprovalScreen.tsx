@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthContext } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api from '../services/api';
+import RoleBannerCarousel from '../components/RoleBannerCarousel';
 
 export default function SellerPendingApprovalScreen({ route, navigation }: any) {
   const { user: authUser, logout, updateUser } = useContext(AuthContext);
@@ -277,6 +278,14 @@ export default function SellerPendingApprovalScreen({ route, navigation }: any) 
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <RoleBannerCarousel
+          target="SUPPLIER_PENDING"
+          containerMarginHorizontal={0}
+          containerMarginTop={0}
+          containerMarginBottom={10}
+          borderRadius={14}
+          aspectRatio={2.3}
+        />
         <View style={styles.statusCard}>
           <View style={styles.iconCircle}>
             <Text style={styles.iconEmoji}>{status === 'REJECTED' ? '❌' : '⏳'}</Text>

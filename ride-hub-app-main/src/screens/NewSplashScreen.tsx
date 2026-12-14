@@ -41,8 +41,17 @@ const isAnimationPath = (p?: string | null): boolean => {
   return clean.endsWith('.json') || clean.endsWith('.lottie');
 };
 
-const CACHE_MEDIA_KEY = '@ridehub_admin_splash_media_v4';
-const CACHE_JSON_KEY  = '@ridehub_admin_splash_json_v4';
+const ROLE_SPLASH_SCREEN_ID =
+  APP_ROLE === 'CUSTOMER'
+    ? 'CUSTOMER_SPLASH'
+    : APP_ROLE === 'SUPPLIER'
+      ? 'SUPPLIER_SPLASH'
+      : APP_ROLE === 'DELIVERY'
+        ? 'DELIVERY_SPLASH'
+        : 'SPLASH_SCREEN';
+
+const CACHE_MEDIA_KEY = `@ridehub_admin_splash_media_v4_${APP_ROLE}`;
+const CACHE_JSON_KEY  = `@ridehub_admin_splash_json_v4_${APP_ROLE}`;
 
 // In-memory module cache for instant 0ms access without disk read latency
 let memoryCache: {
@@ -270,6 +279,31 @@ const NewSplashScreen = ({ navigation }: any) => {
       for (const host of candidateHosts) {
         if (!alive) break;
         try {
+          // 1. Primary check: Dedicated per-role Splash Screen (CUSTOMER_SPLASH / SUPPLIER_SPLASH / DELIVERY_SPLASH)
+          if (IS_SINGLE_ROLE_APP) {
+            const roleCtrl = new AbortController();
+            const roleTmr = setTimeout(() => roleCtrl.abort(), USE_CLOUD ? 8000 : 2500);
+            const roleSmRes = await fetch(`${host}/api/screen-media/${ROLE_SPLASH_SCREEN_ID}`, { signal: roleCtrl.signal }).catch(() => null);
+            clearTimeout(roleTmr);
+            if (roleSmRes && roleSmRes.ok && alive) {
+              activeHost = host;
+              const roleSmJson = await roleSmRes.json();
+              const sc = roleSmJson?.screen;
+              if (sc && sc.isActive !== false && String(sc.displayMode || '').toUpperCase() !== 'NONE') {
+                const mode = String(sc.displayMode || sc.currentMediaType || '').toUpperCase();
+                const roleTarget = (
+                  mode === 'LOTTIE'
+                    ? (sc.lottieUrl || sc.mediaUrl || sc.imageUrl)
+                    : (sc.lottieUrl && mode === 'BOTH' ? (sc.imageUrl || sc.mediaUrl || sc.lottieUrl) : (sc.imageUrl || sc.mediaUrl || sc.lottieUrl))
+                 || '').trim();
+                if (roleTarget) {
+                  await applyMedia(roleTarget);
+                  return;
+                }
+              }
+            }
+          }
+
           const ctrl = new AbortController();
           const timeout = setTimeout(() => ctrl.abort(), USE_CLOUD ? 8000 : 2000);
           const res = await fetch(`${host}/api/settings/splash`, { signal: ctrl.signal });
@@ -286,12 +320,17 @@ const NewSplashScreen = ({ navigation }: any) => {
             }
           }
 
-          // Secondary check: ScreenMedia
+          // Secondary check: Shared ScreenMedia SPLASH_SCREEN
           const smRes = await fetch(`${host}/api/screen-media/SPLASH_SCREEN`);
           if (smRes.ok && alive) {
             activeHost = host;
             const smJson = await smRes.json();
-            const smTarget = (smJson?.screen?.mediaUrl || smJson?.screen?.lottieUrl || smJson?.screen?.imageUrl || '').trim();
+            const sc = smJson?.screen;
+            const smTarget = (
+              sc?.currentMediaType === 'LOTTIE'
+                ? (sc?.lottieUrl || sc?.mediaUrl || sc?.imageUrl)
+                : (sc?.imageUrl || sc?.mediaUrl || sc?.lottieUrl)
+            || '').trim();
             if (smTarget) {
               await applyMedia(smTarget);
               return;
@@ -406,8 +445,11 @@ const NewSplashScreen = ({ navigation }: any) => {
       socket.on('splash_screen_updated', handleUpdate);
       socket.on('splash_updated', handleUpdate);
       socket.on('screen_media_updated', (data: any) => {
-        if (data?.screenId === 'SPLASH_SCREEN' || data?.screenId === 'splash_screen') {
-          handleUpdate(data);
+        const sid = String(data?.screenId || '').toUpperCase();
+        if (sid === ROLE_SPLASH_SCREEN_ID || sid === 'SPLASH_SCREEN') {
+          const mode = String(data?.displayMode || data?.currentMediaType || '').toUpperCase();
+          const next = (mode === 'LOTTIE' ? (data?.lottieUrl || data?.mediaUrl || data?.imageUrl) : (data?.imageUrl || data?.mediaUrl || data?.lottieUrl || '')).trim();
+          if (next) applyMedia(next);
         }
       });
       socket.on('screen_media_splash_screen', handleUpdate);

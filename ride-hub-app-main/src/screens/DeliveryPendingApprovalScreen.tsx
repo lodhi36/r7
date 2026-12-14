@@ -19,6 +19,7 @@ import { AuthContext } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api, { clearApiCachedAuth } from '../services/api';
 import FastStorage from '../services/FastStorage';
+import RoleBannerCarousel from '../components/RoleBannerCarousel';
 
 const isRiderRole = (role?: string) =>
   ['rider', 'delivery', 'delivery_partner', 'provider'].includes(String(role || '').toLowerCase());
@@ -285,6 +286,14 @@ export default function DeliveryPendingApprovalScreen({ route, navigation }: any
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <RoleBannerCarousel
+          target="DELIVERY_PENDING"
+          containerMarginHorizontal={0}
+          containerMarginTop={0}
+          containerMarginBottom={10}
+          borderRadius={14}
+          aspectRatio={2.3}
+        />
         <View style={[styles.statusCard, isRejected && styles.rejectedCard]}>
           <Text style={styles.statusEmoji}>{isRejected ? '❌' : '⏳'}</Text>
           <Text style={[styles.statusTitle, isRejected && { color: '#DC2626' }]}>

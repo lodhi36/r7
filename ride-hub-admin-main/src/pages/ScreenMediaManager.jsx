@@ -28,9 +28,32 @@ import { AdminLottiePlayer } from '../components/AdminLottiePlayer';
 
 const APPROVED_SCREENS = [
   {
+    screenId: 'CUSTOMER_SPLASH',
+    role: 'CUSTOMER',
+    name: 'Customer App Splash Screen',
+    category: 'Customer App • Launch',
+    description: 'Dedicated launch splash image or Lottie animation for the Customer App (RideHub).',
+    allowedTypes: ['IMAGE', 'LOTTIE'],
+    icon: '🚀',
+    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+    isRestricted: false,
+  },
+  {
+    screenId: 'CUSTOMER_SIGNUP',
+    role: 'CUSTOMER',
+    name: 'Customer Login & Signup Screen',
+    category: 'Customer App • Onboarding',
+    description: 'Top motion & animation card (Lottie / Banner) on Customer Registration & Login screen.',
+    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    icon: '🎬',
+    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+    isRestricted: false,
+  },
+  {
     screenId: 'CUSTOMER_HOME',
+    role: 'CUSTOMER',
     name: 'Customer Home',
-    category: 'Core Shopping Feed',
+    category: 'Customer App • Home Feed',
     description: 'Hero promotional carousel and dynamic Lottie spotlight on the main customer feed.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🏠',
@@ -39,8 +62,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'FOOD_BANNER',
+    role: 'CUSTOMER',
     name: 'Food Screen Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Food Category',
     description: 'Promotional hero banners and animations for food delivery, restaurants, and snack menus.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🍔',
@@ -49,8 +73,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'FASHION_BANNER',
+    role: 'CUSTOMER',
     name: 'Fashion Screen Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Fashion Category',
     description: 'Festival/sale banners, animations, and demographic cards (Men, Women, Kids) for Fashion.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '👗',
@@ -60,8 +85,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'TOYS_BANNER',
+    role: 'CUSTOMER',
     name: 'Toys Screen Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Toys Category',
     description: 'Hero promotional banners and animations for Toys, Games, and Baby/Kids collection.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🧸',
@@ -70,8 +96,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'VEGETABLES_BANNER',
+    role: 'CUSTOMER',
     name: 'Vegetables Screen Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Vegetables Category',
     description: 'Farm-fresh promotional banners and animations for Vegetables, Greens & Fresh Fruits.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🥦',
@@ -80,8 +107,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'BEAUTY_BANNER',
+    role: 'CUSTOMER',
     name: 'Beauty Screen Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Beauty Category',
     description: 'Cosmetics, skincare, grooming essentials promotional banners and dynamic animations.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '💄',
@@ -90,8 +118,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'KIRANA_BANNER',
+    role: 'CUSTOMER',
     name: 'Kirana / Grocery Banner & Animation',
-    category: 'Category Screen',
+    category: 'Customer App • Kirana Category',
     description: 'Super-fast grocery deals, daily essentials banners and animations for Kirana.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🛒',
@@ -99,29 +128,10 @@ const APPROVED_SCREENS = [
     isRestricted: false,
   },
   {
-    screenId: 'SPLASH_SCREEN',
-    name: 'Splash Screen',
-    category: 'Launch & System',
-    description: 'Initial launch art and brand splash screen displayed to all users upon opening the app.',
-    allowedTypes: ['IMAGE', 'LOTTIE'],
-    icon: '⚡',
-    badgeColor: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-    isRestricted: false,
-  },
-  {
-    screenId: 'ROLE_SELECTION',
-    name: 'Role Selection Screen',
-    category: 'Onboarding & Switcher',
-    description: 'Hero artwork for Customer, Rider & Store role selection screen.',
-    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
-    icon: '👥',
-    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    isRestricted: false,
-  },
-  {
     screenId: 'CATEGORY_IMAGES',
+    role: 'CUSTOMER',
     name: 'Category Catalog Media',
-    category: 'Catalog Media',
+    category: 'Customer App • Catalog Media',
     description: 'Master category catalog visual assets for Food, Fashion, Groceries, Beauty, etc.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '📦',
@@ -130,8 +140,9 @@ const APPROVED_SCREENS = [
   },
   {
     screenId: 'PRODUCT_PROMOTION',
+    role: 'CUSTOMER',
     name: 'Product Promotion Banner',
-    category: 'Deals & Discounts',
+    category: 'Customer App • Deals & Discounts',
     description: 'Special promotion banners and checkout discount cards.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🏷️',
@@ -139,50 +150,65 @@ const APPROVED_SCREENS = [
     isRestricted: false,
   },
   {
-    screenId: 'RIDER_HOME',
-    name: 'Rider Home Screen',
-    category: 'Delivery Fleet',
-    description: 'Incentive announcements, safety notices, and bonus posters for Delivery Partners.',
-    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
-    icon: '🛵',
-    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    isRestricted: false,
-  },
-  {
-    screenId: 'SUPPLIER_HOME',
-    name: 'Supplier Home Screen',
-    category: 'Store & Merchant Portal',
-    description: 'Merchant dashboard banners, business guides, and supplier community posters.',
-    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    screenId: 'SUPPLIER_SPLASH',
+    role: 'SUPPLIER',
+    name: 'Supplier App Splash Screen',
+    category: 'Supplier App • Launch',
+    description: 'Dedicated launch splash image or Lottie animation for the Supplier Partner App (RideHub Partner).',
+    allowedTypes: ['IMAGE', 'LOTTIE'],
     icon: '🏪',
     badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
     isRestricted: false,
   },
   {
-    screenId: 'LIVE_TRACKING',
-    name: 'Live Order Tracking Screen',
-    category: 'Real-Time Tracking & Orders',
-    description: 'Promotional banners and dynamic Lottie animations displayed on the Live Order Tracking screen above or alongside the real-time map.',
+    screenId: 'SUPPLIER_SIGNUP',
+    role: 'SUPPLIER',
+    name: 'Supplier Login & Signup Screen',
+    category: 'Supplier App • Onboarding',
+    description: 'Store registration animation, marketing graphics and merchant onboarding artwork.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
-    icon: '📍',
-    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: '📝',
+    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
     isRestricted: false,
-    restrictionReason: '',
   },
   {
-    screenId: 'CUSTOMER_SIGNUP',
-    name: 'Customer Signup Motion Screen',
-    category: 'Customer Onboarding',
-    description: 'Top motion & animation card (Lottie / 3D / Video / Banner) on Customer Registration & Login screen.',
+    screenId: 'SUPPLIER_PENDING',
+    role: 'SUPPLIER',
+    name: 'Supplier Verification Pending Screen',
+    category: 'Supplier App • Pending Review',
+    description: 'Dynamic banner or Lottie animation displayed while a Store Partner awaits Admin approval.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
-    icon: '🎬',
-    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+    icon: '⏳',
+    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+    isRestricted: false,
+  },
+  {
+    screenId: 'SUPPLIER_HOME',
+    role: 'SUPPLIER',
+    name: 'Supplier Home Screen',
+    category: 'Supplier App • Dashboard',
+    description: 'Merchant dashboard banners, business guides, and supplier community posters.',
+    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    icon: '🏬',
+    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+    isRestricted: false,
+  },
+  {
+    screenId: 'DELIVERY_SPLASH',
+    role: 'DELIVERY',
+    name: 'Delivery App Splash Screen',
+    category: 'Delivery App • Launch',
+    description: 'Dedicated launch splash image or Lottie animation for the Delivery Partner App (RideHub Delivery).',
+    allowedTypes: ['IMAGE', 'LOTTIE'],
+    icon: '⚡',
+    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
     isRestricted: false,
   },
   {
     screenId: 'DELIVERY_SIGNUP',
-    name: 'Delivery Fleet Portal Motion Screen',
-    category: 'Delivery Fleet Onboarding',
+    role: 'DELIVERY',
+    name: 'Delivery Login & Signup Screen',
+    category: 'Delivery App • Onboarding',
     description: 'Hero artwork, motion animations and partner banners on Delivery Partner Registration & Login.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
     icon: '🛵',
@@ -190,15 +216,68 @@ const APPROVED_SCREENS = [
     isRestricted: false,
   },
   {
-    screenId: 'SUPPLIER_SIGNUP',
-    name: 'Supplier & Merchant Portal Motion Screen',
-    category: 'Store & Merchant Onboarding',
-    description: 'Store registration animation, marketing graphics and merchant onboarding artwork.',
+    screenId: 'DELIVERY_PENDING',
+    role: 'DELIVERY',
+    name: 'Delivery Verification Pending Screen',
+    category: 'Delivery App • Pending Review',
+    description: 'Dynamic banner or Lottie animation displayed while a Delivery Rider awaits Admin approval.',
     allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
-    icon: '🏪',
-    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+    icon: '🛡️',
+    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
     isRestricted: false,
   },
+  {
+    screenId: 'RIDER_HOME',
+    role: 'DELIVERY',
+    name: 'Delivery Rider Home Screen',
+    category: 'Delivery App • Rider Feed',
+    description: 'Incentive announcements, safety notices, and bonus posters for Delivery Partners.',
+    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    icon: '🏁',
+    badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    isRestricted: false,
+  },
+  {
+    screenId: 'LIVE_TRACKING',
+    role: 'DELIVERY',
+    name: 'Live Order Tracking Screen',
+    category: 'Delivery & Customer • Live Tracking',
+    description: 'Promotional banners and dynamic Lottie animations displayed on the Live Order Tracking screen.',
+    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    icon: '📍',
+    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    isRestricted: false,
+    restrictionReason: '',
+  },
+  {
+    screenId: 'SPLASH_SCREEN',
+    role: 'SHARED',
+    name: 'Default / Fallback Splash Screen',
+    category: 'Shared Fallback • Launch',
+    description: 'Global fallback splash screen used if a role-specific splash has no upload yet.',
+    allowedTypes: ['IMAGE', 'LOTTIE'],
+    icon: '✨',
+    badgeColor: 'bg-yellow-50 text-yellow-700 border-yellow-200',
+    isRestricted: false,
+  },
+  {
+    screenId: 'ROLE_SELECTION',
+    role: 'SHARED',
+    name: 'Legacy Role Selection Screen',
+    category: 'Shared • Multivendor Fallback',
+    description: 'Hero artwork for legacy combined Role Selection screen.',
+    allowedTypes: ['IMAGE', 'BANNER', 'LOTTIE'],
+    icon: '👥',
+    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    isRestricted: false,
+  },
+];
+
+const ROLE_TABS = [
+  { id: 'ALL', label: 'All Apps', icon: '📱' },
+  { id: 'CUSTOMER', label: 'Customer App', icon: '🛒' },
+  { id: 'SUPPLIER', label: 'Supplier App', icon: '🏪' },
+  { id: 'DELIVERY', label: 'Delivery App', icon: '🛵' },
 ];
 
 const INITIAL_SCREENS_STATE = APPROVED_SCREENS.map((s) => ({
@@ -244,7 +323,22 @@ const ScreenMediaManager = () => {
   };
 
   const [screensData, setScreensData] = createSignal(getInitialScreens());
+  const [selectedRoleTab, setSelectedRoleTab] = createSignal('ALL');
   const [selectedScreenId, setSelectedScreenId] = createSignal('CUSTOMER_HOME');
+  const filteredScreens = () => {
+    const role = selectedRoleTab();
+    if (role === 'ALL') return APPROVED_SCREENS;
+    return APPROVED_SCREENS.filter((s) => s.role === role || (role === 'CUSTOMER' && s.screenId === 'LIVE_TRACKING'));
+  };
+  const handleSelectRoleTab = (roleId) => {
+    setSelectedRoleTab(roleId);
+    const list = roleId === 'ALL'
+      ? APPROVED_SCREENS
+      : APPROVED_SCREENS.filter((s) => s.role === roleId || (roleId === 'CUSTOMER' && s.screenId === 'LIVE_TRACKING'));
+    if (list.length > 0 && !list.some((s) => s.screenId === selectedScreenId())) {
+      setSelectedScreenId(list[0].screenId);
+    }
+  };
   const [loading, setLoading] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [successMsg, setSuccessMsg] = createSignal(null);
@@ -663,14 +757,39 @@ const ScreenMediaManager = () => {
           <div class="flex items-center gap-2 bg-white/80 backdrop-blur-md px-4 py-2 rounded-2xl border border-slate-200 shadow-sm text-xs font-bold text-slate-600">
             <span class="flex items-center gap-1.5 text-emerald-600">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              {APPROVED_SCREENS.length - 1} Active Screens
-            </span>
-            <span class="text-slate-300">•</span>
-            <span class="flex items-center gap-1.5 text-rose-600">
-              <Lock size={12} />
-              1 Protected Screen (Live Tracking)
+              {APPROVED_SCREENS.length} Dynamic App Screens
             </span>
           </div>
+        </div>
+
+        {/* 3-App Role Selector Tabs */}
+        <div class="flex flex-wrap gap-2">
+          <For each={ROLE_TABS}>
+            {(tab) => {
+              const active = () => selectedRoleTab() === tab.id;
+              const count = () =>
+                tab.id === 'ALL'
+                  ? APPROVED_SCREENS.length
+                  : APPROVED_SCREENS.filter((s) => s.role === tab.id || (tab.id === 'CUSTOMER' && s.screenId === 'LIVE_TRACKING')).length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoleTab(tab.id)}
+                  class={`px-4 py-2.5 rounded-2xl text-xs font-black border transition-all flex items-center gap-2 ${
+                    active()
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                      : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{tab.icon}</span>
+                  <span>{tab.label}</span>
+                  <span class={`px-2 py-0.5 rounded-full text-[10px] ${active() ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    {count()}
+                  </span>
+                </button>
+              );
+            }}
+          </For>
         </div>
 
         <Show when={successMsg()}>
@@ -695,7 +814,7 @@ const ScreenMediaManager = () => {
               Choose Screen to Manage
             </div>
             <div class="space-y-1.5">
-              <For each={APPROVED_SCREENS}>
+              <For each={filteredScreens()}>
                 {(screen) => {
                   const isSelected = () => selectedScreenId() === screen.screenId;
                   const remoteData = () => screensData().find((s) => s.screenId === screen.screenId);
