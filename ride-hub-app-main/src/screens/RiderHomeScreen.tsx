@@ -34,6 +34,7 @@ import Icon from '../components/PngIcon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import rideStore from '../services/rideStore';
 import { BASE_URL, resolveUploadUrl } from '../config/apiConfig';
+import { IS_SINGLE_ROLE_APP } from '../config/appRole';
 import { useTheme } from '../context/ThemeContext';
 import StoreHelpModal from '../components/StoreHelpModal';
 import RoleBannerCarousel from '../components/RoleBannerCarousel';
@@ -1361,6 +1362,11 @@ const RiderHomeScreen = ({ navigation, route }: any) => {
         if (activeBottomNav !== 'Home') {
           setActiveBottomNav('Home');
           setActiveTab(firstStatusTab);
+          return true;
+        }
+
+        if (IS_SINGLE_ROLE_APP) {
+          BackHandler.exitApp();
           return true;
         }
 

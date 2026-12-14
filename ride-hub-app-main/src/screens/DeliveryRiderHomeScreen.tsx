@@ -53,6 +53,7 @@ import { useSocket } from '../context/SocketContext';
 import api, { clearApiCachedAuth } from '../services/api';
 import rideStore from '../services/rideStore';
 import { BASE_URL, LOCAL_URL, resolveUploadUrl } from '../config/apiConfig';
+import { IS_SINGLE_ROLE_APP } from '../config/appRole';
 import {
   fetchCurrentGpsPosition,
   fetchCurrentGpsPositionDetailed,
@@ -1836,7 +1837,9 @@ const DeliveryRiderHomeScreen = ({ navigation, route }: any) => {
         }
         if (showBannersModal) {
           setShowBannersModal(false);
-          navigation.navigate('RoleSelection');
+          if (!IS_SINGLE_ROLE_APP) {
+            navigation.navigate('RoleSelection');
+          }
           return true;
         }
 
@@ -1852,7 +1855,11 @@ const DeliveryRiderHomeScreen = ({ navigation, route }: any) => {
           return true;
         }
 
-        // 4. When on root Rider Home (Feed tab) -> Directly navigate to Role Selection
+        // 4. When on root Rider Home (Feed tab) -> Exit app cleanly in single-role app instead of Login
+        if (IS_SINGLE_ROLE_APP) {
+          BackHandler.exitApp();
+          return true;
+        }
         navigation.navigate('RoleSelection');
         return true;
       };
@@ -8220,7 +8227,9 @@ const DeliveryRiderHomeScreen = ({ navigation, route }: any) => {
         transparent={false}
         onRequestClose={() => {
           setShowBannersModal(false);
-          navigation.navigate('RoleSelection');
+          if (!IS_SINGLE_ROLE_APP) {
+            navigation.navigate('RoleSelection');
+          }
         }}
       >
         <SafeAreaView style={[styles.whiteModalContainer, isDarkMode && { backgroundColor: '#0B0F19' }]}>
@@ -8235,7 +8244,9 @@ const DeliveryRiderHomeScreen = ({ navigation, route }: any) => {
               <TouchableOpacity
                 onPress={() => {
                   setShowBannersModal(false);
-                  navigation.navigate('RoleSelection');
+                  if (!IS_SINGLE_ROLE_APP) {
+                    navigation.navigate('RoleSelection');
+                  }
                 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

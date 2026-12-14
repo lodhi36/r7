@@ -32,6 +32,7 @@ import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import api, { UPLOADS_URL } from '../services/api';
 import { BASE_URL, LOCAL_URL, resolveUploadUrl } from '../config/apiConfig';
+import { IS_SINGLE_ROLE_APP } from '../config/appRole';
 import restaurantDataService from '../services/RestaurantDataService';
 import { CartService } from '../services/CartService';
 import { useTheme } from '../context/ThemeContext';
@@ -297,6 +298,8 @@ const CustomerHomeScreen = ({ navigation, route }: any) => {
   const [cartCount, setCartCount] = useState<number>(CartService.getCartCount());
   const [cartState, setCartState] = useState<any>(CartService.getCart());
   const [activeTab, setActiveTab] = useState<'home' | 'search' | 'orders' | 'profile'>('home');
+  const activeTabRef = useRef<'home' | 'search' | 'orders' | 'profile'>('home');
+  activeTabRef.current = activeTab;
   const [activeFoodOrder, setActiveFoodOrder] = useState<any | null>(null);
   const [cancelingActiveOrder, setCancelingActiveOrder] = useState<boolean>(false);
   const [showCustomerHelpModal, setShowCustomerHelpModal] = useState<boolean>(false);
@@ -1664,6 +1667,14 @@ const CustomerHomeScreen = ({ navigation, route }: any) => {
       setCartCount(c.count);
 
       const onBackPress = () => {
+        if (IS_SINGLE_ROLE_APP) {
+          if (activeTabRef.current !== 'home') {
+            setActiveTab('home');
+            return true;
+          }
+          BackHandler.exitApp();
+          return true;
+        }
         navigation.navigate('RoleSelection');
         return true;
       };
